@@ -1,4 +1,6 @@
+using System.IO;
 using System.Text;
+using TMPro;
 using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
@@ -20,7 +22,6 @@ namespace UnityEngine.XR.ARFoundation.Samples
             EnvironmentDepthSmooth = 1,
             HumanDepth = 2,
             HumanStencil = 3,
-            Confidence = 4,
         }
 
         /// <summary>
@@ -70,7 +71,7 @@ namespace UnityEngine.XR.ARFoundation.Samples
 
         /// <summary>
         /// The display rotation matrix for the shader.
-        /// </summary>
+        /// </summary.
         Matrix4x4 m_DisplayRotationMatrix = Matrix4x4.identity;
 
 #if UNITY_ANDROID
@@ -79,6 +80,77 @@ namespace UnityEngine.XR.ARFoundation.Samples
         /// </summary>
         Matrix4x4 k_AndroidFlipYMatrix = Matrix4x4.identity;
 #endif // UNITY_ANDROID
+        
+        public float aquisitionFPS
+        {
+            get => m_aquisitionFPS;
+            set => m_aquisitionFPS = value;
+        }
+
+        [SerializeField]
+        [Tooltip("The amount of frames per second that will be stored.")]
+        float m_aquisitionFPS = 1f;
+
+        public TMP_Text aquisitionFPSText
+        {
+            get => aquisitionFPSText;
+            set => m_aquisitionFPSText = value;
+        }
+        [SerializeField]
+        [Tooltip("TMP_Text of Aquisition FPS slide handle.")]
+        TMP_Text m_aquisitionFPSText;
+
+        public float elapsedTime
+        {
+            get => m_elapsedTime;
+            set => m_elapsedTime = value;
+        }
+
+        [SerializeField]
+        [Tooltip("The elapsed time variable to control the aquisition fps.")]
+        float m_elapsedTime;   
+
+        public float fpsSliderValue
+        {
+            get => m_fpsSlider.value;
+            set => m_fpsSlider.value = value;
+        }
+
+        [SerializeField]
+        [Tooltip("The value of Aquisition FPS slider.")]
+        Slider m_fpsSlider;
+
+        public bool isRecording
+        {
+            get => m_isRecording;
+            set => m_isRecording = value;
+        }
+
+        [SerializeField]
+        [Tooltip("Boolean var to check is the system is currently recording.")]
+        bool m_isRecording;
+
+        public TMP_InputField idInputField
+        {
+            get => m_idInputField;
+            set => m_idInputField = value;
+        }
+
+        [SerializeField]
+        [Tooltip("TMP_InputField for ID (patiente/filename).")]
+        TMP_InputField m_idInputField;
+
+        public RenderTexture RGB_RenderTexture
+        {
+            get => m_RGB_RenderTexture;
+            set => m_RGB_RenderTexture = value;
+        }
+
+        [SerializeField]
+        [Tooltip("Texture of current RGB image.")]
+        RenderTexture m_RGB_RenderTexture;
+
+
 
         /// <summary>
         /// Get or set the <c>AROcclusionManager</c>.
@@ -155,18 +227,6 @@ namespace UnityEngine.XR.ARFoundation.Samples
         Material m_StencilMaterial;
 
         /// <summary>
-        /// The confidence material for rendering confidence textures.
-        /// </summary>
-        public Material confidenceMaterial
-        {
-            get => m_ConfidenceMaterial;
-            set => m_ConfidenceMaterial = value;
-        }
-
-        [SerializeField]
-        Material m_ConfidenceMaterial;
-
-        /// <summary>
         /// The max distance value for the shader when showing an environment depth texture.
         /// </summary>
         public float maxEnvironmentDistance
@@ -192,10 +252,10 @@ namespace UnityEngine.XR.ARFoundation.Samples
 
         void Awake()
         {
-#if UNITY_ANDROID
-            k_AndroidFlipYMatrix[1,1] = -1.0f;
-            k_AndroidFlipYMatrix[2,1] = 1.0f;
-#endif // UNITY_ANDROID
+            #if UNITY_ANDROID
+                        k_AndroidFlipYMatrix[1,1] = -1.0f;
+                        k_AndroidFlipYMatrix[2,1] = 1.0f;
+            #endif // UNITY_ANDROID
         }
 
         void OnEnable()
@@ -208,21 +268,30 @@ namespace UnityEngine.XR.ARFoundation.Samples
             // When enabled, get the current screen orientation, and update the raw image UI.
             m_CurrentScreenOrientation = Screen.orientation;
             UpdateRawImage();
-
-            Application.onBeforeRender += OnBeforeRender;
         }
 
         void OnDisable()
         {
-            Application.onBeforeRender -= OnBeforeRender;
-
             // Unsubscribe from the camera frame received event, and initialize the display rotation matrix.
             m_DisplayRotationMatrix = Matrix4x4.identity;
             if (m_CameraManager != null)
                 m_CameraManager.frameReceived -= OnCameraFrameEventReceived;
         }
 
-        void OnBeforeRender()
+        public void UpdateFPS()
+        {
+            // Update the FPS value based on the slider value:  2 | 4 | 8 | 16
+            m_aquisitionFPS = Mathf.Pow(2.0f,m_fpsSlider.value);
+            m_aquisitionFPSText.text = m_aquisitionFPS.ToString();
+        }
+
+        public void UpdateIsRecording()
+        {
+            // Update the recording state based on the toggle value
+            m_isRecording = !m_isRecording;
+        }
+
+        void Update()
         {
             // If we are on a device that does supports neither human stencil, human depth, nor environment depth,
             // display a message about unsupported functionality and return.
@@ -231,25 +300,6 @@ namespace UnityEngine.XR.ARFoundation.Samples
             var descriptor = m_OcclusionManager.descriptor;
             switch (m_DisplayMode)
             {
-                case DisplayMode.Confidence:
-                {
-                    if (descriptor != null &&
-                        descriptor.environmentDepthConfidenceImageSupported == Supported.Supported)
-                    {
-                        break;
-                    }
-
-                    LogText("Environment depth confidence not supported on this device.");
-
-                    m_RawImage.texture = null;
-                    if (!Mathf.Approximately(m_TextureAspectRatio, k_DefaultTextureAspectRadio))
-                    {
-                        m_TextureAspectRatio = k_DefaultTextureAspectRadio;
-                        UpdateRawImage(false);
-                    }
-
-                    return;
-                }
                 case DisplayMode.HumanDepth:
                 case DisplayMode.HumanStencil:
                 {
@@ -275,7 +325,7 @@ namespace UnityEngine.XR.ARFoundation.Samples
                     if (!Mathf.Approximately(m_TextureAspectRatio, k_DefaultTextureAspectRadio))
                     {
                         m_TextureAspectRatio = k_DefaultTextureAspectRadio;
-                        UpdateRawImage(false);
+                        UpdateRawImage();
                     }
 
                     return;
@@ -302,41 +352,31 @@ namespace UnityEngine.XR.ARFoundation.Samples
                     if (!Mathf.Approximately(m_TextureAspectRatio, k_DefaultTextureAspectRadio))
                     {
                         m_TextureAspectRatio = k_DefaultTextureAspectRadio;
-                        UpdateRawImage(false);
+                        UpdateRawImage();
                     }
 
                     return;
                 }
-            }
+            } // Switch
 
             // Get all of the occlusion textures.
             Texture2D humanStencil = m_OcclusionManager.humanStencilTexture;
             Texture2D humanDepth = m_OcclusionManager.humanDepthTexture;
-            if (!m_OcclusionManager.TryGetEnvironmentDepthTexture(out var envDepth))
-            {
-                envDepth = null;
-            }
-            Texture2D envDepth2D = envDepth as Texture2D;
-            Texture2D confidence2D = null;
-            if (m_OcclusionManager.TryGetEnvironmentDepthConfidenceTexture(out var confidenceGpuTex))
-                confidence2D = confidenceGpuTex.texture as Texture2D;
+            Texture2D envDepth = m_OcclusionManager.environmentDepthTexture;
 
             // Display some text information about each of the textures.
             m_StringBuilder.Clear();
             BuildTextureInfo(m_StringBuilder, "stencil", humanStencil);
             BuildTextureInfo(m_StringBuilder, "depth", humanDepth);
-            BuildTextureInfo(m_StringBuilder, "env", envDepth2D);
-            BuildTextureInfo(m_StringBuilder, "confidence", confidence2D);
+            BuildTextureInfo(m_StringBuilder, "env", envDepth);
 
             LogText(m_StringBuilder.ToString());
 
             // Decide which to display based on the current mode.
             Texture2D displayTexture;
+
             switch (m_DisplayMode)
             {
-                case DisplayMode.Confidence:
-                    displayTexture = confidence2D;
-                    break;
                 case DisplayMode.HumanStencil:
                     displayTexture = humanStencil;
                     break;
@@ -346,13 +386,90 @@ namespace UnityEngine.XR.ARFoundation.Samples
                 case DisplayMode.EnvironmentDepthRaw:
                 case DisplayMode.EnvironmentDepthSmooth:
                 default:
-                    displayTexture = envDepth2D;
+                    displayTexture = envDepth;
                     break;
             }
 
             // Assign the texture to display to the raw image.
             Debug.Assert(m_RawImage != null, "no raw image");
             m_RawImage.texture = displayTexture;
+
+
+
+            if (isRecording){
+                
+                // Increment elapsed time by the time passed since the last frame
+                elapsedTime += Time.deltaTime;
+
+                // Check if a second has passed
+                if (elapsedTime >= 1f/m_aquisitionFPS){
+                                       
+                    elapsedTime = 0f; // Reset elapsed time
+                    //Debug.Log("Reseted @: " + Time.deltaTime);
+
+                    try
+                    {
+                        CreateReadableTexture(displayTexture); // Create a readable texture from the display texture
+
+                        if (readableTexture.EncodeToPNG() == null)
+                        {
+                            Debug.LogError("displayTexture texture could not be encoded to PNG");
+                        }else
+                        {
+                            byte[] bytes = readableTexture.EncodeToPNG();
+                            //string fileName = m_idInputField.text + "_"+ System.DateTime.Now.ToString("HH-mm-ss-fff");
+                            //string path = Path.Combine(Application.persistentDataPath, fileName + ".png");
+                            
+                            string folderName = m_idInputField.text;
+                            string fileName = folderName + " " + System.DateTime.Now.ToString("HH-mm-ss-fff") + ".png";
+
+                            // Cria o caminho completo para a nova pasta
+                            string folderPath = Path.Combine(Application.persistentDataPath, folderName);
+
+                            // Verifica se a pasta existe e cria caso não exista
+                            if (!Directory.Exists(folderPath))
+                            {
+                                Directory.CreateDirectory(folderPath);
+                            }
+
+                            // Combina o caminho da pasta com o nome do arquivo
+                            string fullPath = Path.Combine(folderPath, fileName);
+                            
+                            File.WriteAllBytes(fullPath, bytes);
+
+                            //RGB
+
+                            // Cria uma nova Texture2D com as dimensões da RenderTexture
+                            Texture2D texture = new Texture2D(m_RGB_RenderTexture.width, m_RGB_RenderTexture.height, TextureFormat.RGBA32, false);
+
+                            // Lê os pixels da RenderTexture para a Texture2D
+                            texture.ReadPixels(new Rect(0, 0, m_RGB_RenderTexture.width, m_RGB_RenderTexture.height), 0, 0);
+                            texture.Apply();
+
+                            byte[] bytesRGB = texture.EncodeToPNG();
+
+                            if (bytesRGB == null)
+                            {
+                                Debug.LogError("displayTexture texture could not be encoded to PNG");
+                            }
+
+                            fileName = folderName + " " + System.DateTime.Now.ToString("HH-mm-ss-fff") + "_RGB.png";
+
+                            fullPath = Path.Combine(folderPath, fileName);
+
+                            File.WriteAllBytes(fullPath, bytesRGB);
+
+                        }
+
+
+                    }catch (System.Exception e)
+                    {
+                        Debug.LogError("displayTexture texture could not be converted to readable texture: " + e);
+                    }
+                }   //if x time has passed
+            } // if (isRecording)
+            
+
 
             // Get the aspect ratio for the current texture.
             float textureAspectRatio = (displayTexture == null) ? 1.0f : ((float)displayTexture.width / (float)displayTexture.height);
@@ -367,6 +484,33 @@ namespace UnityEngine.XR.ARFoundation.Samples
                 UpdateRawImage();
             }
         }
+
+        public Texture2D readableTexture;       // The readable texture to be created from the display texture
+        public RenderTexture tempRT;            // The temporary render texture used to create the readable texture
+
+
+        void CreateReadableTexture(Texture2D source)
+        {
+            tempRT = RenderTexture.GetTemporary(source.width, source.height);
+            Graphics.Blit(source, tempRT);
+
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = tempRT;
+
+            if (readableTexture == null)
+            {
+                readableTexture = new Texture2D(source.width, source.height, source.format, false);
+            }
+            
+            readableTexture.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
+            readableTexture.Apply();
+
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(tempRT);
+
+            //return readableTexture;
+        }
+
 
         /// <summary>
         /// When the camera frame event is raised, capture the display rotation matrix.
@@ -444,13 +588,9 @@ namespace UnityEngine.XR.ARFoundation.Samples
         /// <summary>
         /// Update the raw image with the current configurations.
         /// </summary>
-        void UpdateRawImage(bool supported = true)
+        void UpdateRawImage()
         {
             Debug.Assert(m_RawImage != null, "no raw image");
-
-            m_RawImage.enabled = supported;
-            if (!supported)
-                return;
 
             // Determine the raw imge rectSize preserving the texture aspect ratio, matching the screen orientation,
             // and keeping a minimum dimension size.
@@ -460,28 +600,28 @@ namespace UnityEngine.XR.ARFoundation.Samples
             {
                 (minDimension, maxDimension) = (maxDimension, minDimension);
             }
-            Vector2 rectSize;
-            switch (m_CurrentScreenOrientation)
-            {
-                case ScreenOrientation.LandscapeRight:
-                case ScreenOrientation.LandscapeLeft:
-                    rectSize = new Vector2(maxDimension, minDimension);
-                    break;
-                case ScreenOrientation.PortraitUpsideDown:
-                case ScreenOrientation.Portrait:
-                default:
-                    rectSize = new Vector2(minDimension, maxDimension);
-                    break;
-            }
+            Vector2 rectSize = new Vector2(minDimension, maxDimension);
+
+            
+
+            // switch (m_CurrentScreenOrientation)
+            // {
+            //     case ScreenOrientation.LandscapeRight:
+            //     case ScreenOrientation.LandscapeLeft:
+            //         rectSize = new Vector2(maxDimension, minDimension);
+            //         break;
+            //     case ScreenOrientation.PortraitUpsideDown:
+            //     case ScreenOrientation.Portrait:
+            //     default:
+            //         rectSize = new Vector2(minDimension, maxDimension);
+            //         break;
+            // }
 
             // Determine the raw image material and maxDistance material parameter based on the display mode.
-            float maxDistance = m_MaxEnvironmentDistance;
+            float maxDistance;
             Material material;
             switch (m_DisplayMode)
             {
-                case DisplayMode.Confidence:
-                    material = m_ConfidenceMaterial;
-                    break;
                 case DisplayMode.HumanStencil:
                     material = m_StencilMaterial;
                     maxDistance = m_MaxHumanDistance;
@@ -499,12 +639,17 @@ namespace UnityEngine.XR.ARFoundation.Samples
             }
 
             // Update the raw image dimensions and the raw image material parameters.
-            m_RawImage.rectTransform.sizeDelta = rectSize;
-            if (material != null)
-            {
-                material.SetFloat(k_MaxDistanceId, maxDistance);
-                material.SetMatrix(k_DisplayRotationPerFrameId, m_DisplayRotationMatrix);
-            }
+            
+            // Adjust the image dimensions so the bg fits the parent canvas
+            m_RawImage.rectTransform.anchorMin = new Vector2(0, 0);
+            m_RawImage.rectTransform.anchorMax = new Vector2(1, 1);
+            m_RawImage.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            m_RawImage.rectTransform.offsetMin = Vector2.zero;          // Remove deslocamento da borda inferior/esquerda  
+            m_RawImage.rectTransform.offsetMax = Vector2.zero;          // Remove deslocamento da borda superior/direita  
+
+
+            material.SetFloat(k_MaxDistanceId, maxDistance);
+            material.SetMatrix(k_DisplayRotationPerFrameId, m_DisplayRotationMatrix);
             m_RawImage.material = material;
         }
 
@@ -519,6 +664,13 @@ namespace UnityEngine.XR.ARFoundation.Samples
 
             // Update the raw image following the mode change.
             UpdateRawImage();
+        }
+
+
+        public void Start()
+        {
+            UpdateFPS();
+            isRecording = false;
         }
     }
 }
