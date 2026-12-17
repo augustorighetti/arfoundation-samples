@@ -12,7 +12,7 @@ EditorBuildSettings:
     path: Assets/Scenes/Menu/Menu.unity
     guid: 904110ab8cef14f7d96c56ca20774e5a
   - enabled: 0
-    path: Assets/Scenes/MetaMenu.unity
+    path: Assets/Scenes/Meta/CpuImage/MetaCpuImageMenu.unity
     guid: f4c0e17cbc9b3465dbcc74faf0ef6059
   - enabled: 0
     path: Assets/Scenes/Menu/HoloLensMenu.unity
@@ -171,7 +171,7 @@ EditorBuildSettings:
     path: Assets/Scenes/Meta/MetaSceneCapture.unity
     guid: 8d6a8fd41189d4105b00ec3d1b95330d
   - enabled: 0
-    path: Assets/Scenes/Meta/MetaDisplayRefreshRate.unity
+    path: Assets/Scenes/RefreshRate/OpenXRDisplayRefreshRate.unity
     guid: 07970a1a9455f4309b8e99b1c88daa98
   - enabled: 0
     path: Assets/Scenes/BoundingBoxDetection/BoundingBoxes.unity
@@ -194,6 +194,6 @@ EditorBuildSettings:
       type: 2}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: e2f869774b12e400996eb546603602e3,
       type: 2}
-    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 2d2dec64879445247bb34603b4469c6c,
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 1bcf0c00c332f4351ad353ae46aee328,
       type: 2}
   m_UseUCBPForAssetBundles: 0
